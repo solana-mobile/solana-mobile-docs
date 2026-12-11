@@ -142,6 +142,7 @@ To initiate _SIWS_, use the `signIn` method and pass in a `SignInPayload` parame
 will display a dedicated _SIWS_ UI and prompt the user to sign in by signing the `statement` message.
 
 ```kotlin expandable
+import android.net.Uri
 import com.solana.mobilewalletadapter.clientlib.*
 
  // `this` is the current Android activity
@@ -150,11 +151,26 @@ val sender = ActivityResultSender(this)
 // Instantiate the MWA client object
 val walletAdapter = MobileWalletAdapter(/* ... */)
 
-// `connect` dispatches an association intent to MWA-compatible wallet apps.
-val result = walletAdapter.signIn(
-    sender,
-    SignInWithSolana.Payload("solana.com", "Sign in to Ktx Sample App")
+// Fetch a single-use nonce (at least 8 alphanumeric characters) and the ISO 8601 timestamps from your backend, which records them for verification.
+val signInFields = fetchSignInFields()
+
+val signInPayload = SignInWithSolana.Payload(
+    "solana.com",                    // domain
+    null as String?,                 // address: null lets the wallet pick the account
+    "Sign in to Ktx Sample App",     // statement
+    Uri.parse("https://solana.com"), // uri
+    null,                            // version
+    null,                            // chainId
+    signInFields.nonce,
+    signInFields.issuedAt,
+    signInFields.expirationTime,
+    null,                            // notBefore
+    null,                            // requestId
+    null,                            // resources
 )
+
+// `signIn` dispatches an association intent to MWA-compatible wallet apps.
+val result = walletAdapter.signIn(sender, signInPayload)
 
 when (result) {
     is TransactionResult.Success -> {
@@ -169,6 +185,13 @@ when (result) {
     }
 }
 ```
+
+<Warning>
+  Generate the sign-in payload on your backend with a single-use `nonce`,
+  `issuedAt`, and `expirationTime`, and verify the returned signature
+  server-side, including that the `domain` is yours and the nonce has not been
+  used before.
+</Warning>
 
 ### Verifying the sign-in result
 
@@ -186,8 +209,7 @@ the include the optional `signInPayload` parameter when using the `transact` met
 
 ```kotlin
 // Sign in to authorize the session, then continue issuing requests.
-val result = walletAdapter.transact(sender,
-             SignInWithSolana.Payload("solana.com", "Sign in to Ktx Sample App")) { authResult ->
+val result = walletAdapter.transact(sender, signInPayload) { authResult ->
     /* ..Send MWA requests.. */
 }
 ```

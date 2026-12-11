@@ -106,16 +106,29 @@ apksigner verify --print-certs app-release.apk
 
 ## 1. Configure signing in build.gradle
 
-Add a signing config in your `app/build.gradle`:
+Add a signing config in your `app/build.gradle` that reads the keystore path, alias and passwords from a `keystore.properties` file, so none of them end up in a committed file:
 
 ```groovy app/build.gradle
+// Signing secrets come from keystore.properties (ignored by git) or, in CI, from environment variables.
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+def signingProperty = { String key, String envVar -> keystoreProperties.getProperty(key) ?: System.getenv(envVar) }
+// A missing path leaves storeFile unset, so Gradle sync and debug builds still work and only a release build fails until the values are provided.
+def signingFile = { String key, String envVar ->
+    def path = signingProperty(key, envVar)
+    path ? rootProject.file(path) : null
+}
+
 android {
     signingConfigs {
         dappStore {
-            storeFile file("keystores/my-app-name.keystore")
-            storePassword "your_keystore_password"
-            keyAlias "my-app-name"
-            keyPassword "your_key_password"
+            storeFile signingFile("storeFile", "SOLANA_MOBILE_KEYSTORE_PATH")
+            storePassword signingProperty("storePassword", "SOLANA_MOBILE_KEYSTORE_PASSWORD")
+            keyAlias signingProperty("keyAlias", "SOLANA_MOBILE_KEY_ALIAS")
+            keyPassword signingProperty("keyPassword", "SOLANA_MOBILE_KEY_PASSWORD")
         }
     }
 
@@ -126,6 +139,24 @@ android {
     }
 }
 ```
+
+Create `keystore.properties` in the project root:
+
+```properties keystore.properties
+storeFile=keystores/my-app-name.keystore
+storePassword=<keystore-password>
+keyAlias=my-app-name
+keyPassword=<key-password>
+```
+
+Add both the properties file and the keystore to `.gitignore` so they are never committed:
+
+```gitignore .gitignore
+keystore.properties
+*.keystore
+```
+
+In CI, where `keystore.properties` does not exist, set `SOLANA_MOBILE_KEYSTORE_PATH`, `SOLANA_MOBILE_KEY_ALIAS`, `SOLANA_MOBILE_KEYSTORE_PASSWORD` and `SOLANA_MOBILE_KEY_PASSWORD` instead.
 
 ## 2. Build the APK
 

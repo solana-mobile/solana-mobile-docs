@@ -80,15 +80,31 @@ when (result) {
 Use `signIn` to connect to a wallet and verify ownership in a single step. This combines authorization and message signing into one user interaction.
 
 ```kotlin
+import android.net.Uri
 import com.solana.mobilewalletadapter.clientlib.*
 
 val sender = ActivityResultSender(this)
 val walletAdapter = MobileWalletAdapter(/* ... */)
 
-val result = walletAdapter.signIn(
-    sender,
-    SignInWithSolana.Payload("yourdomain.com", "Sign in to My App")
+// Fetch a single-use nonce (at least 8 alphanumeric characters) and the ISO 8601 timestamps from your backend, which records them for verification.
+val signInFields = fetchSignInFields()
+
+val signInPayload = SignInWithSolana.Payload(
+    "yourdomain.com",                    // domain
+    null as String?,                     // address: null lets the wallet pick the account
+    "Sign in to My App",                 // statement
+    Uri.parse("https://yourdomain.com"), // uri
+    null,                                // version
+    null,                                // chainId
+    signInFields.nonce,
+    signInFields.issuedAt,
+    signInFields.expirationTime,
+    null,                                // notBefore
+    null,                                // requestId
+    null,                                // resources
 )
+
+val result = walletAdapter.signIn(sender, signInPayload)
 
 when (result) {
     is TransactionResult.Success -> {
@@ -104,11 +120,17 @@ when (result) {
 }
 ```
 
+<Warning>
+  Generate the sign-in payload on your backend with a single-use `nonce`,
+  `issuedAt`, and `expirationTime`, and verify the returned signature
+  server-side, including that the `domain` is yours and the nonce has not been
+  used before.
+</Warning>
+
 To sign in and continue issuing additional requests in the same session, include the `signInPayload` parameter with `transact`:
 
 ```kotlin
-val result = walletAdapter.transact(sender,
-    SignInWithSolana.Payload("yourdomain.com", "Sign in to My App")) { authResult ->
+val result = walletAdapter.transact(sender, signInPayload) { authResult ->
     /* Send additional MWA requests here */
 }
 ```

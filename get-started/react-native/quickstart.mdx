@@ -116,10 +116,18 @@ function SignInButton() {
   const { account, chain, identity, signIn } = useMobileWallet()
 
   const handleSignIn = async () => {
+    // Fetch a single-use nonce and the timestamps from your backend, which records them for verification.
+    const { expirationTime, issuedAt, nonce } = await fetch(
+      'https://your-app-domain.com/api/siws/nonce',
+    ).then((res) => res.json())
+
     const result = await signIn({
       address: account?.address,
       chainId: chain,
       domain: 'your-app-domain.com',
+      expirationTime,
+      issuedAt,
+      nonce,
       statement: 'Sign in to Your App',
       uri: identity.uri,
     })
@@ -140,10 +148,18 @@ function SignInButton() {
   const { account, chain, identity, signIn } = useMobileWallet()
 
   const handleSignIn = async () => {
+    // Fetch a single-use nonce and the timestamps from your backend, which records them for verification.
+    const { expirationTime, issuedAt, nonce } = await fetch(
+      'https://your-app-domain.com/api/siws/nonce',
+    ).then((res) => res.json())
+
     const result = await signIn({
       address: account?.address.toString(),
       chainId: chain,
       domain: 'your-app-domain.com',
+      expirationTime,
+      issuedAt,
+      nonce,
       statement: 'Sign in to Your App',
       uri: identity.uri,
     })
@@ -156,6 +172,13 @@ function SignInButton() {
 
 </Tab>
 </Tabs>
+
+<Warning>
+  Generate the sign-in payload on your backend with a single-use `nonce`,
+  `issuedAt`, and `expirationTime`, and verify the returned signature
+  server-side, including that the `domain` is yours and the nonce has not been
+  used before.
+</Warning>
 
 <Note>
   `signIn` works whether or not the user is already connected. Omit `address` to
