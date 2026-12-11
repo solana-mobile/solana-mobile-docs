@@ -90,8 +90,15 @@ export default function SignInButton() {
       signIn
     ) {
       // If MWA is present, immediately sign in.
+      // Fetch a single-use nonce and the timestamps from your backend, which records them for verification.
+      const { expirationTime, issuedAt, nonce } = await fetch(
+        '/api/siws/nonce',
+      ).then((res) => res.json())
       const input: SolanaSignInInput = {
         domain: window.location.host,
+        expirationTime,
+        issuedAt,
+        nonce,
         statement: 'Sign in to My Web App',
         uri: window.location.origin,
       }
@@ -112,6 +119,13 @@ export default function SignInButton() {
   )
 }
 ```
+
+<Warning>
+  Generate the sign-in payload on your backend with a single-use `nonce`,
+  `issuedAt`, and `expirationTime`, and verify the returned signature
+  server-side, including that the `domain` is yours and the nonce has not been
+  used before.
+</Warning>
 
 ## Change the displayed name
 

@@ -326,12 +326,20 @@ will display a dedicated _SIWS_ UI and prompt the user to sign in by signing the
 <Tab title="@solana/kit">
 
 ```tsx
+// Fetch a single-use nonce and the timestamps from your backend, which records them for verification.
+const { expirationTime, issuedAt, nonce } = await fetch(
+  'https://yourdomain.com/api/siws/nonce',
+).then((res) => res.json())
+
 const signInResult = await transact(async (wallet: KitMobileWallet) => {
   const authorizationResult = await wallet.authorize({
     chain: 'solana:devnet',
     identity: APP_IDENTITY,
     sign_in_payload: {
       domain: 'yourdomain.com',
+      expirationTime,
+      issuedAt,
+      nonce,
       statement: 'Sign into React Native Sample App',
       uri: 'https://yourdomain.com',
     },
@@ -345,12 +353,20 @@ const signInResult = await transact(async (wallet: KitMobileWallet) => {
 <Tab title="@solana/web3.js">
 
 ```tsx
+// Fetch a single-use nonce and the timestamps from your backend, which records them for verification.
+const { expirationTime, issuedAt, nonce } = await fetch(
+  'https://yourdomain.com/api/siws/nonce',
+).then((res) => res.json())
+
 const signInResult = await transact(async (wallet: Web3MobileWallet) => {
   const authorizationResult = await wallet.authorize({
     chain: 'solana:devnet',
     identity: APP_IDENTITY,
     sign_in_payload: {
       domain: 'yourdomain.com',
+      expirationTime,
+      issuedAt,
+      nonce,
       statement: 'Sign into React Native Sample App',
       uri: 'https://yourdomain.com',
     },
@@ -394,9 +410,12 @@ export function verifySIWS(
 ```
 
 <Warning>
-
-In production, generate the `sign_in_payload` on your backend with a single-use `nonce`, `issuedAt`, and `expirationTime`, then verify the result server-side — including that the payload's `domain` is yours and the nonce hasn't been used before. See [Detecting Seeker Users](/recipes/general/detecting-seeker-users#step-1---prove-wallet-ownership-with-siws) for a complete example.
-
+  Generate the sign-in payload on your backend with a single-use `nonce`,
+  `issuedAt`, and `expirationTime`, and verify the returned signature
+  server-side, including that the `domain` is yours and the nonce has not been
+  used before. See [Detecting Seeker
+  Users](/recipes/general/detecting-seeker-users#step-1---prove-wallet-ownership-with-siws)
+  for a complete example.
 </Warning>
 
 See the [Phantom SIWS docs](https://github.com/phantom/sign-in-with-solana?tab=readme-ov-file#dapp-integration) for more information. It is written for web dApps, but can be extrapolated for mobile dApps.

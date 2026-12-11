@@ -96,22 +96,35 @@ Use [product flavors](https://developer.android.com/build/build-variants) to mai
 
 ### 1. Configure `build.gradle`
 
-In your `app/build.gradle`, set up dual signing configs and product flavors:
+In your `app/build.gradle`, set up dual signing configs and product flavors. The keystore paths, aliases and passwords come from a `keystore.properties` file, so none of them end up in a committed file:
 
 ```groovy app/build.gradle
+// Signing secrets come from keystore.properties (ignored by git) or, in CI, from environment variables.
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+def signingProperty = { String key, String envVar -> keystoreProperties.getProperty(key) ?: System.getenv(envVar) }
+// A missing path leaves storeFile unset, so Gradle sync and debug builds still work and only a release build fails until the values are provided.
+def signingFile = { String key, String envVar ->
+    def path = signingProperty(key, envVar)
+    path ? rootProject.file(path) : null
+}
+
 android {
     signingConfigs {
         googlePlay {
-            storeFile file("keystores/googleplay.keystore")
-            storePassword "your_googleplay_keystore_password"
-            keyAlias "googleplay"
-            keyPassword "your_googleplay_key_password"
+            storeFile signingFile("googlePlay.storeFile", "GOOGLE_PLAY_KEYSTORE_PATH")
+            storePassword signingProperty("googlePlay.storePassword", "GOOGLE_PLAY_KEYSTORE_PASSWORD")
+            keyAlias signingProperty("googlePlay.keyAlias", "GOOGLE_PLAY_KEY_ALIAS")
+            keyPassword signingProperty("googlePlay.keyPassword", "GOOGLE_PLAY_KEY_PASSWORD")
         }
         dappStore {
-            storeFile file("keystores/my-app-name.keystore")
-            storePassword "your_dappstore_keystore_password"
-            keyAlias "my-app-name"
-            keyPassword "your_dappstore_key_password"
+            storeFile signingFile("dappStore.storeFile", "SOLANA_MOBILE_KEYSTORE_PATH")
+            storePassword signingProperty("dappStore.storePassword", "SOLANA_MOBILE_KEYSTORE_PASSWORD")
+            keyAlias signingProperty("dappStore.keyAlias", "SOLANA_MOBILE_KEY_ALIAS")
+            keyPassword signingProperty("dappStore.keyPassword", "SOLANA_MOBILE_KEY_PASSWORD")
         }
     }
 
@@ -138,6 +151,28 @@ android {
     }
 }
 ```
+
+Create `keystore.properties` in the project root:
+
+```properties keystore.properties
+googlePlay.storeFile=keystores/googleplay.keystore
+googlePlay.storePassword=<googleplay-keystore-password>
+googlePlay.keyAlias=googleplay
+googlePlay.keyPassword=<googleplay-key-password>
+dappStore.storeFile=keystores/my-app-name.keystore
+dappStore.storePassword=<dappstore-keystore-password>
+dappStore.keyAlias=my-app-name
+dappStore.keyPassword=<dappstore-key-password>
+```
+
+Add both the properties file and the keystores to `.gitignore` so they are never committed:
+
+```gitignore .gitignore
+keystore.properties
+*.keystore
+```
+
+In CI, where `keystore.properties` does not exist, set the environment variables named in `build.gradle` instead.
 
 ### 2. Build the APK
 
